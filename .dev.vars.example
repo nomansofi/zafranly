@@ -1,0 +1,4 @@
+NEXTAUTH_SECRET="replace-with-a-random-secret-at-least-32-characters"
+ADMIN_EMAIL="your-admin-email@example.com"
+ADMIN_PASSWORD="replace-with-a-unique-password-at-least-16-characters"
+NEXTAUTH_URL="http://localhost:3000"

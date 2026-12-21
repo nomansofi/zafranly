@@ -1,69 +1,42 @@
 import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight, Gem, Home as HomeIcon, Leaf, Palette, Shirt, ShoppingBag, Sparkles, Truck, Users, Wheat } from "lucide-react";
+import { Footer } from "@/components/store-shell";
+import { ProductCard } from "@/components/product-card";
+import { prisma } from "@/lib/prisma";
+import { productImage } from "@/lib/product-images";
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+const categoryFallbacks: Record<string, string> = {
+  "art-and-craft": "/images/stories/kashmiri-artisan.jpg",
+  clothing: "/images/products/pashmina-shawl-detail.jpg",
+  food: "/images/stories/kashmiri-walnuts.jpg",
+  "home-decor": "/images/stories/kashmir-home.jpg",
+  "home-décor": "/images/stories/kashmir-home.jpg",
+  "bags-and-purses": "/images/categories/kashmiri-embroidered-bags.jpg",
+  "beauty-and-products": "/images/categories/saffron-skincare-collection.jpg",
+  jewellery: "/images/categories/kashmiri-jewellery.jpg",
+};
+const categoryIcons = {
+  "art-and-craft": Palette,
+  "bags-and-purses": ShoppingBag,
+  "beauty-and-products": Sparkles,
+  clothing: Shirt,
+  food: Wheat,
+  "home-decor": HomeIcon,
+  "home-décor": HomeIcon,
+  jewellery: Gem,
+};
+function TrustIcons(){return <div className="grid grid-cols-4 gap-1 sm:gap-3">{[[Leaf,"Authentic Kashmiri"],[Users,"Direct from Artisans"],[Gem,"Premium Quality"],[Truck,"Pan India Delivery"]].map(([Icon,label])=>{const I=Icon as typeof Leaf;return <div key={label as string} className="flex min-w-0 flex-col items-center text-center"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#d9a441]/50 bg-white/60 sm:h-11 sm:w-11"><I className="h-5 w-5 text-[#8b1738]"/></span><span className="mt-2 max-w-[78px] text-[7px] font-bold uppercase leading-[10px] tracking-[.04em] sm:text-[9px] sm:leading-3">{label as string}</span></div>})}</div>}
+
+export default async function Home(){
+const products = await prisma.product.findMany({where:{status:"PUBLISHED"},orderBy:[{bestseller:"desc"},{updatedAt:"desc"}],take:4,include:{category:{select:{name:true,slug:true}},images:{orderBy:{order:"asc"},take:1}}});
+const categories = await prisma.category.findMany({where:{showOnHomepage:true},orderBy:{order:"asc"},take:7});
+return <>
+<section className="relative isolate overflow-hidden bg-[#f8f4ec]"><div className="mx-auto grid max-w-[1180px] items-stretch px-5 pt-5 lg:min-h-[580px] lg:grid-cols-[45%_55%] lg:px-8 lg:pt-0"><div className="relative bg-[#f8f4ec] py-6 lg:flex lg:flex-col lg:justify-center lg:pr-8"><p className="mb-5 flex items-center gap-3 text-[10px] font-bold uppercase tracking-[.22em] text-[#536b4d]"><span className="h-px w-10 bg-[#d9a441]"/>Authentic Kashmir</p><h1 className="font-serif text-[42px] leading-[.98] tracking-tight sm:text-[58px] lg:text-[68px]">From Our <em className="block font-normal text-[#536b4d]">Valleys</em> to <em className="text-[#8b1738]">Your Home</em></h1><p className="mt-5 max-w-md text-base leading-7 text-[#25221f]/75">Authentic products. Real artisans. A stronger Kashmir.</p><Link href="/shop" className="mt-6 inline-flex h-12 w-fit items-center gap-8 rounded-full bg-[#4d4a1c] px-7 text-xs font-bold uppercase tracking-[.14em] text-white transition-colors hover:bg-[#363415] focus-visible:outline-offset-4">Explore Zafranly <ArrowRight className="h-4 w-4"/></Link><div className="mt-7 w-full max-w-[430px] lg:mt-9"><TrustIcons/></div></div><div className="relative -mx-5 mt-3 h-[clamp(250px,70vw,390px)] overflow-hidden rounded-[24px] sm:mt-5 lg:m-0 lg:h-full lg:min-h-[580px] lg:rounded-none"><Image src="/images/stories/kashmir-home.jpg" alt="Kashmiri saffron, flowers and carved wood with the mountains of Kashmir" fill priority sizes="(max-width: 1023px) 100vw, 55vw" className="object-cover"/><div className="absolute inset-y-0 left-0 hidden w-20 bg-gradient-to-r from-[#f8f4ec] to-transparent lg:block"/></div></div></section>
+<section className="bg-[#8b1738] py-3 text-white"><div className="mx-auto flex max-w-[1180px] items-center justify-between px-5"><span className="text-[10px] font-bold uppercase tracking-[.18em]">The Essence of Kashmir</span><Link href="/artisans" className="flex items-center gap-2 text-xs">Meet our artisans <ArrowRight className="h-3.5 w-3.5"/></Link></div></section>
+<section className="px-5 py-14 md:px-8 md:py-20"><div className="mx-auto max-w-[1180px]"><div className="mb-8"><p className="mb-3 flex items-center gap-3 text-[10px] font-bold uppercase tracking-[.2em] text-[#536b4d]"><span className="h-px w-8 bg-[#d9a441]"/>Shop by category</p><h2 className="font-serif text-3xl sm:text-4xl">Treasures of <em className="text-[#8b1738]">Kashmir</em></h2></div><div className="soft-scroll -mx-5 flex gap-4 overflow-x-auto px-5 xl:mx-0 xl:grid xl:grid-cols-7 xl:overflow-visible xl:px-0">{categories.map((category)=><Link href={`/shop?category=${category.slug}`} key={category.id} className="group min-w-[145px] xl:min-w-0"><div className="arch card-shadow relative grid aspect-[3/4] place-items-center overflow-hidden border border-[#d9a441]/35 bg-[#f1e8dd]">{category.image || categoryFallbacks[category.slug] ? <Image src={category.image || categoryFallbacks[category.slug]} alt={`${category.name} collection`} fill sizes="(max-width: 1279px) 145px, 14vw" className="object-cover transition-transform duration-500 group-hover:scale-105"/> : (() => { const Icon = categoryIcons[category.slug as keyof typeof categoryIcons] || Gem; return <Icon aria-hidden="true" className="h-10 w-10 text-[#8b1738]/65"/>; })()}</div><h3 className="mt-3 text-center font-serif text-[17px]">{category.name}</h3><p className="mt-1 text-center text-[9px] leading-4 text-[#25221f]/55">{category.description || "Discover selected pieces from the valley"}</p></Link>)}</div></div></section>
+<section className="bg-[#f1e8dd] px-5 py-14 md:px-8 md:py-20"><div className="mx-auto max-w-[1180px]"><p className="mb-3 text-[10px] font-bold uppercase tracking-[.2em] text-[#536b4d]">Customer favourites</p><div className="mb-8 flex items-end justify-between gap-3"><h2 className="font-serif text-3xl sm:text-4xl">Top Selling <em className="text-[#8b1738]">Products</em></h2><Link href="/shop" className="shrink-0 text-xs underline underline-offset-4">View all</Link></div>{products.length ? <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">{products.map((product)=> <ProductCard key={product.id} product={{...product, image: productImage(product.images,product.name,product.category.slug)}} image={productImage(product.images,product.name,product.category.slug)} compact/>)}</div> : <p className="rounded-2xl bg-white/60 p-8 text-sm text-[#25221f]/60">New products are on their way. Explore our collections in the meantime.</p>}</div></section>
+<section className="px-5 py-14 md:px-8 md:py-20"><div className="mx-auto grid max-w-[1180px] overflow-hidden rounded-[28px] border border-[#d9a441]/30 bg-[#f8f4ec] md:grid-cols-2"><div className="relative min-h-[300px] sm:min-h-[360px]"><Image src="/images/stories/saffron-harvest.jpg" alt="A bee visiting a purple saffron crocus" fill sizes="(max-width: 767px) 100vw, 50vw" className="object-cover"/></div><div className="flex flex-col justify-center p-6 sm:p-8 md:p-14"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#536b4d]">Featured collection</p><h2 className="mt-3 font-serif text-3xl sm:text-4xl md:text-5xl">Saffron <em className="text-[#8b1738]">Treasures</em></h2><p className="mt-5 max-w-md leading-7 text-[#25221f]/70">Threads of red gold, selected for kitchens and homes that value origin, aroma and craft.</p><Link href="/search?q=Saffron" className="mt-7 flex h-12 w-fit items-center gap-6 rounded-full bg-[#8b1738] px-7 text-xs font-bold uppercase tracking-wider text-white">Shop collection <ArrowRight className="h-4 w-4"/></Link></div></div></section>
+<section className="bg-[#f1e8dd] px-5 py-14 md:px-8"><div className="mx-auto max-w-[1180px]"><p className="mb-3 text-[10px] font-bold uppercase tracking-[.2em] text-[#536b4d]">From Kashmir</p><h2 className="mb-8 font-serif text-3xl sm:text-4xl">Crafts, Flavours &amp; <em className="text-[#8b1738]">Traditions</em></h2><div className="grid gap-4 md:grid-cols-3">{[["Saffron Harvest","Discover Kashmir’s saffron and the hands that gather it","/images/stories/saffron-harvest.jpg","/shop?category=food"],["Walnuts from Kashmir","A taste of the valley, carefully selected","/images/stories/kashmiri-walnuts.jpg","/shop?category=food"],["Kashmiri Shawls","Explore the embroidered shawls and textiles of Kashmir","/images/stories/kashmiri-shawl-model.jpg","/shop?category=clothing"]].map(([title,copy,image,href])=> <Link href={href} key={title} className="group overflow-hidden rounded-[18px] bg-[#f8f4ec]"><div className="relative aspect-[4/3]"><Image src={image} alt={title} fill sizes="(max-width: 767px) 100vw, 33vw" className="object-cover"/></div><div className="p-6"><h3 className="font-serif text-2xl">{title}</h3><p className="mt-2 text-sm text-[#25221f]/60">{copy}</p><span className="mt-4 flex items-center gap-2 text-xs font-bold uppercase">Explore collection <ArrowRight className="h-3.5 w-3.5"/></span></div></Link>)}</div></div></section>
+<section className="px-5 py-12 md:px-8"><div className="mx-auto max-w-[1180px]"><TrustIcons/></div></section><Footer/></>
 }

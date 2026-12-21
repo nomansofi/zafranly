@@ -1,0 +1,16 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { LayoutDashboard, Package, Tags, ShoppingCart, Users, BookOpen, Palette, Settings, LogOut, Menu, Search, Bell, X } from "lucide-react";
+
+const links=[['Dashboard','/admin/dashboard',LayoutDashboard],['Products','/admin/products',Package],['Categories','/admin/categories',Tags],['Orders','/admin/orders',ShoppingCart],['Customers','/admin/customers',Users],['Stories','/admin/stories',BookOpen],['Artisans','/admin/artisans',Palette],['Settings','/admin/settings',Settings]] as const;
+
+export function AdminShell({children,active}:{children:ReactNode;active:string}){
+ const [open,setOpen]=useState(false);const router=useRouter();
+ async function logout(){await fetch('/api/admin/logout',{method:'POST'});router.push('/admin');router.refresh();}
+ const Sidebar=<aside className="flex h-full w-64 flex-col bg-[#2e3114] px-4 py-5 text-[#f7f1e7]"><Link href="/admin/dashboard" aria-label="Zafranly admin dashboard" className="mb-8 flex items-center gap-3 px-2"><Image src="/images/brand/zafranly-logo.jpg" alt="" width={64} height={64} unoptimized className="h-16 w-16 shrink-0 rounded-lg object-contain"/><span className="text-[7px] tracking-[.18em]">ADMIN PANEL</span></Link><nav className="space-y-1">{links.map(([label,href,Icon])=>{const selected=label===active;return <Link key={label} href={href} onClick={()=>setOpen(false)} className={`flex h-11 items-center gap-3 rounded-xl px-3 text-sm ${selected?'bg-[#d9a441]/15 text-[#d9a441]':'text-[#f7f1e7]/70 hover:bg-white/5'}`}><Icon className="h-4 w-4"/><span>{label}</span></Link>})}</nav><button onClick={logout} className="mt-auto flex h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#f7f1e7]/70 hover:bg-white/5"><LogOut className="h-4 w-4"/>Sign out</button></aside>;
+ return <div className="min-h-screen md:flex"><div className="hidden md:block md:fixed md:inset-y-0">{Sidebar}</div>{open&&<div className="fixed inset-0 z-50 bg-black/40 md:hidden" onClick={()=>setOpen(false)}><div className="h-full w-64" onClick={e=>e.stopPropagation()}>{Sidebar}<button aria-label="Close menu" onClick={()=>setOpen(false)} className="absolute right-3 top-3 text-white"><X/></button></div></div>}<div className="min-w-0 flex-1 md:ml-64"><header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[#d9a441]/20 bg-[#f7f1e7]/95 px-4 backdrop-blur md:px-8"><button aria-label="Open admin menu" className="md:hidden" onClick={()=>setOpen(true)}><Menu className="h-5 w-5"/></button><div className="hidden items-center gap-2 text-[#25221f]/45 md:flex"><Search className="h-4 w-4"/><span className="text-sm">Zafranly admin</span></div><div className="ml-auto flex items-center gap-3"><button aria-label="Notifications" className="relative grid h-9 w-9 place-items-center rounded-full border border-[#d9a441]/30 bg-white"><Bell className="h-4 w-4"/><span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#8b1738]"/></button><Link href="/admin/settings" aria-label="Admin profile and settings" title="Admin profile" className="grid h-9 w-9 place-items-center rounded-full bg-[#8b1738] text-xs font-bold text-white">ZA</Link></div></header><main className="p-4 md:p-8">{children}</main></div></div>
+}

@@ -1,0 +1,357 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  runtime  = "cloudflare"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  EDITOR
+  CUSTOMER
+}
+
+enum Status {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  password  String?
+  name      String?
+  role      Role       @default(CUSTOMER)
+  image     String?
+  blocked   Boolean    @default(false)
+  addresses Address[]
+  orders    Order[]
+  reviews   Review[]
+  wishlist  Wishlist[]
+  cart      Cart?
+  createdAt DateTime   @default(now())
+}
+
+model Address {
+  id        String  @id @default(cuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String
+  line1     String
+  line2     String?
+  city      String
+  state     String
+  pincode   String
+  isDefault Boolean @default(false)
+}
+
+model Category {
+  id             String     @id @default(cuid())
+  name           String
+  slug           String     @unique
+  description    String?
+  image          String?
+  icon           String?
+  order          Int        @default(0)
+  showOnHomepage Boolean    @default(true)
+  parentId       String?
+  parent         Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children       Category[] @relation("CategoryTree")
+  products       Product[]
+}
+
+model Product {
+  id               String              @id @default(cuid())
+  name             String
+  slug             String              @unique
+  sku              String              @unique
+  categoryId       String
+  category         Category            @relation(fields: [categoryId], references: [id])
+  shortDescription String?
+  description      String?
+  price            Int
+  compareAtPrice   Int?
+  stock            Int                 @default(0)
+  weight           String?
+  origin           String?
+  originVerified   Boolean             @default(false)
+  tags             String              @default("[]")
+  specifications   String              @default("[]")
+  status           Status              @default(DRAFT)
+  featured         Boolean             @default(false)
+  bestseller       Boolean             @default(false)
+  seoTitle         String?
+  seoDescription   String?
+  images           ProductImage[]
+  variants         ProductVariant[]
+  reviews          Review[]
+  orderItems       OrderItem[]
+  wishlist         Wishlist[]
+  cartItems        CartItem[]
+  collectionItems  CollectionProduct[]
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  alt       String?
+  order     Int     @default(0)
+}
+
+model ProductVariant {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String
+  value     String
+  price     Int?
+  stock     Int     @default(0)
+}
+
+model Collection {
+  id       String              @id @default(cuid())
+  title    String
+  slug     String              @unique
+  copy     String?
+  image    String?
+  active   Boolean             @default(true)
+  products CollectionProduct[]
+}
+
+model CollectionProduct {
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  order        Int        @default(0)
+
+  @@id([collectionId, productId])
+}
+
+model Banner {
+  id           String  @id @default(cuid())
+  title        String
+  headline     String
+  copy         String
+  ctaLabel     String
+  ctaLink      String
+  desktopImage String?
+  mobileImage  String?
+  order        Int     @default(0)
+  active       Boolean @default(true)
+}
+
+model HomepageSection {
+  id      String  @id @default(cuid())
+  key     String  @unique
+  label   String
+  enabled Boolean @default(true)
+  order   Int     @default(0)
+}
+
+model SiteSetting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+}
+
+model NavItem {
+  id     String  @id @default(cuid())
+  label  String
+  href   String
+  order  Int     @default(0)
+  active Boolean @default(true)
+}
+
+model Story {
+  id             String    @id @default(cuid())
+  title          String
+  slug           String    @unique
+  excerpt        String?
+  content        String
+  coverImage     String?
+  author         String?
+  type           String
+  status         Status    @default(DRAFT)
+  publishedAt    DateTime?
+  seoTitle       String?
+  seoDescription String?
+}
+
+model Artisan {
+  id        String  @id @default(cuid())
+  name      String
+  slug      String  @unique
+  craft     String
+  region    String?
+  photo     String?
+  story     String
+  gallery   String  @default("[]")
+  consent   Boolean @default(false)
+  published Boolean @default(false)
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  rating    Int
+  title     String?
+  body      String?
+  verified  Boolean  @default(false)
+  approved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Wishlist {
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+}
+
+model Cart {
+  id     String     @id @default(cuid())
+  userId String     @unique
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items  CartItem[]
+}
+
+model CartItem {
+  id        String  @id @default(cuid())
+  cartId    String
+  cart      Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int     @default(1)
+}
+
+model Order {
+  id             String      @id @default(cuid())
+  number         String      @unique
+  userId         String?
+  user           User?       @relation(fields: [userId], references: [id])
+  status         String      @default("PENDING")
+  subtotal       Int
+  shipping       Int         @default(0)
+  tax            Int         @default(0)
+  discount       Int         @default(0)
+  total          Int
+  addressJson    String
+  trackingNumber String?
+  courier        String?
+  refundNote     String?
+  items          OrderItem[]
+  payment        Payment?
+  createdAt      DateTime    @default(now())
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  name      String
+  price     Int
+  quantity  Int
+}
+
+model Payment {
+  id                String  @id @default(cuid())
+  orderId           String  @unique
+  order             Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider          String
+  providerId        String?
+  providerPaymentId String?
+  signature         String?
+  status            String  @default("PENDING")
+  amount            Int
+}
+
+model Coupon {
+  id         String    @id @default(cuid())
+  code       String    @unique
+  type       String
+  value      Int
+  minimum    Int       @default(0)
+  expiry     DateTime?
+  usageLimit Int?
+  used       Int       @default(0)
+  active     Boolean   @default(true)
+}
+
+model ShippingZone {
+  id            String @id @default(cuid())
+  name          String
+  pincodes      String @default("[]")
+  baseRate      Int    @default(0)
+  perKgRate     Int    @default(0)
+  freeThreshold Int?
+}
+
+model ServiceablePincode {
+  pincode String  @id
+  zoneId  String?
+  active  Boolean @default(true)
+}
+
+model Page {
+  id             String  @id @default(cuid())
+  slug           String  @unique
+  title          String
+  content        String
+  status         Status  @default(DRAFT)
+  seoTitle       String?
+  seoDescription String?
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model MediaAsset {
+  id        String   @id @default(cuid())
+  name      String
+  url       String
+  mime      String
+  size      Int
+  alt       String?
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  metadata  String?
+  createdAt DateTime @default(now())
+}
