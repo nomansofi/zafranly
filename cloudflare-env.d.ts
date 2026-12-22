@@ -3,7 +3,7 @@
 // Runtime types generated with workerd@1.20261119.1 2026-11-23 nodejs_compat
 interface __BaseEnv_CloudflareEnv {
 	PRODUCT_IMAGES: R2Bucket;
-	HYPERDRIVE: Hyperdrive;
+	DB: D1Database;
 	ASSETS: Fetcher;
 	CLOUDFLARE_WORKERS: "true";
 	DATABASE_URL: string;

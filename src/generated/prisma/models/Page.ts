@@ -1044,7 +1044,6 @@ export type PageCreateManyArgs<ExtArgs extends runtime.Types.Extensions.Internal
    * The data used to create many Pages.
    */
   data: Prisma.PageCreateManyInput | Prisma.PageCreateManyInput[]
-  skipDuplicates?: boolean
 }
 
 /**
@@ -1063,7 +1062,6 @@ export type PageCreateManyAndReturnArgs<ExtArgs extends runtime.Types.Extensions
    * The data used to create many Pages.
    */
   data: Prisma.PageCreateManyInput | Prisma.PageCreateManyInput[]
-  skipDuplicates?: boolean
 }
 
 /**

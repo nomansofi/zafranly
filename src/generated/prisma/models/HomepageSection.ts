@@ -1032,7 +1032,6 @@ export type HomepageSectionCreateManyArgs<ExtArgs extends runtime.Types.Extensio
    * The data used to create many HomepageSections.
    */
   data: Prisma.HomepageSectionCreateManyInput | Prisma.HomepageSectionCreateManyInput[]
-  skipDuplicates?: boolean
 }
 
 /**
@@ -1051,7 +1050,6 @@ export type HomepageSectionCreateManyAndReturnArgs<ExtArgs extends runtime.Types
    * The data used to create many HomepageSections.
    */
   data: Prisma.HomepageSectionCreateManyInput | Prisma.HomepageSectionCreateManyInput[]
-  skipDuplicates?: boolean
 }
 
 /**

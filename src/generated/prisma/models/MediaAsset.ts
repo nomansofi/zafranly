@@ -1088,7 +1088,6 @@ export type MediaAssetCreateManyArgs<ExtArgs extends runtime.Types.Extensions.In
    * The data used to create many MediaAssets.
    */
   data: Prisma.MediaAssetCreateManyInput | Prisma.MediaAssetCreateManyInput[]
-  skipDuplicates?: boolean
 }
 
 /**
@@ -1107,7 +1106,6 @@ export type MediaAssetCreateManyAndReturnArgs<ExtArgs extends runtime.Types.Exte
    * The data used to create many MediaAssets.
    */
   data: Prisma.MediaAssetCreateManyInput | Prisma.MediaAssetCreateManyInput[]
-  skipDuplicates?: boolean
 }
 
 /**

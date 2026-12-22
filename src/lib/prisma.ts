@@ -1,11 +1,11 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { PrismaD1 } from "@prisma/adapter-d1";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient as PostgresPrismaClient } from "@/generated/prisma/client";
+import { PrismaClient as D1PrismaClient } from "@/generated/prisma/client";
 import { PrismaClient as SqlitePrismaClient } from "@/generated/prisma-local/client";
 import path from "node:path";
 
-type StorePrismaClient = InstanceType<typeof PostgresPrismaClient>;
+type StorePrismaClient = InstanceType<typeof D1PrismaClient>;
 type LocalPrismaClient = InstanceType<typeof SqlitePrismaClient>;
 
 const globalForPrisma = globalThis as typeof globalThis & {
@@ -17,7 +17,7 @@ function isCloudflareRuntime() {
 }
 
 function getLocalClient() {
-  const connectionString = process.env.DATABASE_URL;
+  const connectionString = process.env.DATABASE_URL ?? "file:./dev.db";
   if (!connectionString?.startsWith("file:")) {
     throw new Error("DATABASE_URL must use a file: URL for local SQLite development.");
   }
@@ -38,8 +38,8 @@ async function withClient<T>(operation: (client: object) => Promise<T>): Promise
   if (!isCloudflareRuntime()) return operation(getLocalClient());
 
   const { env } = await getCloudflareContext({ async: true });
-  const client = new PostgresPrismaClient({
-    adapter: new PrismaPg({ connectionString: env.HYPERDRIVE.connectionString }),
+  const client = new D1PrismaClient({
+    adapter: new PrismaD1(env.DB),
     log: ["error"],
   });
 
@@ -71,9 +71,9 @@ export const prisma = new Proxy({} as StorePrismaClient, {
           return (...args: unknown[]) =>
             withClient(async (client) => {
               const delegate = Reflect.get(client, property);
-                const operation = Reflect.get(delegate, method);
-                if (typeof operation !== "function") return operation;
-                return Reflect.apply(operation, delegate, args);
+              const operation = Reflect.get(delegate, method);
+              if (typeof operation !== "function") return operation;
+              return Reflect.apply(operation, delegate, args);
             });
         },
       },

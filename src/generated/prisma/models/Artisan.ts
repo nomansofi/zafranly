@@ -1128,7 +1128,6 @@ export type ArtisanCreateManyArgs<ExtArgs extends runtime.Types.Extensions.Inter
    * The data used to create many Artisans.
    */
   data: Prisma.ArtisanCreateManyInput | Prisma.ArtisanCreateManyInput[]
-  skipDuplicates?: boolean
 }
 
 /**
@@ -1147,7 +1146,6 @@ export type ArtisanCreateManyAndReturnArgs<ExtArgs extends runtime.Types.Extensi
    * The data used to create many Artisans.
    */
   data: Prisma.ArtisanCreateManyInput | Prisma.ArtisanCreateManyInput[]
-  skipDuplicates?: boolean
 }
 
 /**

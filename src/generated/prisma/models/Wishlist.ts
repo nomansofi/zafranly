@@ -359,7 +359,6 @@ export type WishlistCreateOrConnectWithoutUserInput = {
 
 export type WishlistCreateManyUserInputEnvelope = {
   data: Prisma.WishlistCreateManyUserInput | Prisma.WishlistCreateManyUserInput[]
-  skipDuplicates?: boolean
 }
 
 export type WishlistUpsertWithWhereUniqueWithoutUserInput = {
@@ -401,7 +400,6 @@ export type WishlistCreateOrConnectWithoutProductInput = {
 
 export type WishlistCreateManyProductInputEnvelope = {
   data: Prisma.WishlistCreateManyProductInput | Prisma.WishlistCreateManyProductInput[]
-  skipDuplicates?: boolean
 }
 
 export type WishlistUpsertWithWhereUniqueWithoutProductInput = {
@@ -1164,7 +1162,6 @@ export type WishlistCreateManyArgs<ExtArgs extends runtime.Types.Extensions.Inte
    * The data used to create many Wishlists.
    */
   data: Prisma.WishlistCreateManyInput | Prisma.WishlistCreateManyInput[]
-  skipDuplicates?: boolean
 }
 
 /**
@@ -1183,7 +1180,6 @@ export type WishlistCreateManyAndReturnArgs<ExtArgs extends runtime.Types.Extens
    * The data used to create many Wishlists.
    */
   data: Prisma.WishlistCreateManyInput | Prisma.WishlistCreateManyInput[]
-  skipDuplicates?: boolean
   /**
    * Choose, which related nodes to fetch as well
    */

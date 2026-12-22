@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCustomerSession } from "@/lib/customer-auth";
+import { getCloudflareD1, isD1GuardFailure } from "@/lib/cloudflare-d1";
+import { submitPaymentProofOnD1 } from "@/lib/d1-store-operations";
 import { deletePaymentProof, storePaymentProof } from "@/lib/private-payment-proofs";
 import { prisma } from "@/lib/prisma";
 import { sameOrigin } from "@/lib/request-origin";
@@ -44,22 +46,27 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   const key = `payment-proofs/${randomUUID()}.${type.extension}`;
   try {
     await storePaymentProof(key, bytes, file.type);
-    await prisma.$transaction(async (tx) => {
-      const updated = await tx.payment.updateMany({
-        where: { orderId: order.id, provider: "UPI_QR", status: { in: ["PENDING", "PROOF_SUBMITTED"] } },
-        data: { status: "PROOF_SUBMITTED" },
+    const database = await getCloudflareD1();
+    if (database) {
+      await submitPaymentProofOnD1(database, { orderId: order.id, userId: customer.id, key, mime: file.type });
+    } else {
+      await prisma.$transaction(async (tx) => {
+        const updated = await tx.payment.updateMany({
+          where: { orderId: order.id, provider: "UPI_QR", status: { in: ["PENDING", "PROOF_SUBMITTED"] } },
+          data: { status: "PROOF_SUBMITTED" },
+        });
+        if (!updated.count) throw new Error("PAYMENT_STATE_CHANGED");
+        await tx.auditLog.create({
+          data: {
+            action: "PAYMENT_PROOF_SUBMITTED",
+            entity: "ORDER",
+            entityId: order.id,
+            userId: customer.id,
+            metadata: JSON.stringify({ key, mime: file.type }),
+          },
+        });
       });
-      if (!updated.count) throw new Error("PAYMENT_STATE_CHANGED");
-      await tx.auditLog.create({
-        data: {
-          action: "PAYMENT_PROOF_SUBMITTED",
-          entity: "ORDER",
-          entityId: order.id,
-          userId: customer.id,
-          metadata: JSON.stringify({ key, mime: file.type }),
-        },
-      });
-    });
+    }
     return NextResponse.json({ submitted: true });
   } catch (error) {
     try {
@@ -67,7 +74,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     } catch (cleanupError) {
       console.error("Could not clean up an unlinked payment proof", cleanupError);
     }
-    if (error instanceof Error && error.message === "PAYMENT_STATE_CHANGED") {
+    if ((error instanceof Error && error.message === "PAYMENT_STATE_CHANGED") || isD1GuardFailure(error, "payment")) {
       return NextResponse.json({ error: "The payment status changed. Refresh your order and try again." }, { status: 409 });
     }
     console.error("Could not save payment proof", error);

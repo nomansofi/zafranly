@@ -3,6 +3,12 @@ import { Prisma } from "@/generated/prisma/client";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { ADMIN_COOKIE, getAdminSession, signAdmin } from "@/lib/admin-auth";
+import { getCloudflareD1, isD1GuardFailure } from "@/lib/cloudflare-d1";
+import {
+  isD1UniqueConstraintFailure,
+  updateAdminSettingsOnD1,
+  updateOrderStatusOnD1,
+} from "@/lib/d1-store-operations";
 import { prisma } from "@/lib/prisma";
 import { sameOrigin } from "@/lib/request-origin";
 
@@ -155,6 +161,41 @@ export async function PATCH(request: NextRequest, context: Context) {
       return NextResponse.json({ error: "This UPI payment has been recorded. Refund it separately before marking the order refunded." }, { status: 409 });
     }
     if (parsed.data.status === "REFUNDED") {
+      if (current.payment?.provider === "COD" && current.payment.status !== "PAID") {
+        return NextResponse.json({ error: "Record the cash-on-delivery payment before marking this order refunded." }, { status: 409 });
+      }
+      if (current.payment?.provider === "UPI_QR" && current.payment.status !== "PAID") {
+        return NextResponse.json({ error: "Verify and mark the UPI payment paid before recording a refund." }, { status: 409 });
+      }
+      if (current.payment?.provider !== "COD" && current.payment?.provider !== "UPI_QR") {
+        return NextResponse.json({ error: "Refunds can only be recorded for paid COD or UPI QR orders." }, { status: 409 });
+      }
+    }
+    const database = await getCloudflareD1();
+    if (database) {
+      try {
+        await updateOrderStatusOnD1(database, {
+          order: current,
+          status: parsed.data.status,
+          trackingNumber: parsed.data.trackingNumber,
+          courier: parsed.data.courier,
+          refundNote: parsed.data.refundNote,
+        });
+        const order = await prisma.order.findUnique({ where: { id: current.id }, include: { payment: true } });
+        if (!order) return NextResponse.json({ error: "Order status changed. Refresh the order and try again." }, { status: 409 });
+        return NextResponse.json({ order });
+      } catch (error) {
+        if (isD1GuardFailure(error, "order")) {
+          return NextResponse.json({ error: "Order status changed. Refresh the order and try again." }, { status: 409 });
+        }
+        if (isD1GuardFailure(error, "payment")) {
+          return NextResponse.json({ error: "Payment status changed. Refresh the order and try again." }, { status: 409 });
+        }
+        console.error("Could not update order", error);
+        return NextResponse.json({ error: "Could not update order." }, { status: 500 });
+      }
+    }
+    if (parsed.data.status === "REFUNDED") {
       if (current.payment?.provider === "COD") {
         if (current.payment.status !== "PAID") {
           return NextResponse.json({ error: "Record the cash-on-delivery payment before marking this order refunded." }, { status: 409 });
@@ -256,7 +297,8 @@ export async function PATCH(request: NextRequest, context: Context) {
   if (resource === "settings") {
     const parsed = z.object({
       profile: z.object({ name: z.string().trim().min(2).max(120), email: z.string().email().max(200), image: imageUrl.optional().default(""), currentPassword: z.string().optional(), newPassword: z.string().min(12).max(200).optional() }),
-      settings: z.record(z.string().max(80), z.string().max(2000)),
+      settings: z.record(z.string().max(80), z.string().max(2000))
+        .refine((settings) => Object.keys(settings).length <= 50, "Too many site settings were submitted."),
     }).safeParse(body);
     if (!parsed.success) return NextResponse.json({ error: "Check your profile and site settings.", fields: parsed.error.flatten().fieldErrors }, { status: 400 });
     const session = await getAdminSession();
@@ -271,15 +313,30 @@ export async function PATCH(request: NextRequest, context: Context) {
     }
     const email = parsed.data.profile.email.toLowerCase();
     try {
-      await prisma.$transaction([
-        prisma.user.update({ where: { id: admin.id }, data: { name: parsed.data.profile.name, email, image: parsed.data.profile.image || null, ...(parsed.data.profile.newPassword ? { password: await bcrypt.hash(parsed.data.profile.newPassword, 12) } : {}) } }),
-        ...Object.entries(parsed.data.settings).map(([key, value]) => prisma.siteSetting.upsert({ where: { key }, update: { value }, create: { key, value } })),
-      ]);
+      const passwordHash = parsed.data.profile.newPassword
+        ? await bcrypt.hash(parsed.data.profile.newPassword, 12)
+        : undefined;
+      const database = await getCloudflareD1();
+      if (database) {
+        await updateAdminSettingsOnD1(database, {
+          id: admin.id,
+          name: parsed.data.profile.name,
+          email,
+          image: parsed.data.profile.image || null,
+          passwordHash,
+          settings: parsed.data.settings,
+        });
+      } else {
+        await prisma.$transaction([
+          prisma.user.update({ where: { id: admin.id }, data: { name: parsed.data.profile.name, email, image: parsed.data.profile.image || null, ...(passwordHash ? { password: passwordHash } : {}) } }),
+          ...Object.entries(parsed.data.settings).map(([key, value]) => prisma.siteSetting.upsert({ where: { key }, update: { value }, create: { key, value } })),
+        ]);
+      }
       const response = NextResponse.json({ ok: true });
       if (email !== session.email) response.cookies.set(ADMIN_COOKIE, signAdmin(email), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 12 });
       return response;
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return NextResponse.json({ error: "That email is already in use." }, { status: 409 });
+      if ((error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") || isD1UniqueConstraintFailure(error)) return NextResponse.json({ error: "That email is already in use." }, { status: 409 });
       console.error("Could not save site settings", error);
       return NextResponse.json({ error: "Could not save settings." }, { status: 500 });
     }

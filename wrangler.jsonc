@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "zafranly-store",
+  "name": "zafranly",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-11-23",
   "compatibility_flags": ["nodejs_compat"],
@@ -14,11 +14,12 @@
   "vars": {
     "CLOUDFLARE_WORKERS": "true"
   },
-  "hyperdrive": [
+  "d1_databases": [
     {
-      "binding": "HYPERDRIVE",
-      "id": "00000000000000000000000000000000",
-      "localConnectionString": "postgresql://zafranly:local-development-only@127.0.0.1:5432/zafranly"
+      "binding": "DB",
+      "database_name": "zafranly-db",
+      "database_id": "2402d531-8b48-459e-b79e-168ede2c44f2",
+      "migrations_dir": "prisma/d1-migrations"
     }
   ],
   "r2_buckets": [

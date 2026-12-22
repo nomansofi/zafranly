@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
+import { getCloudflareD1, isD1GuardFailure } from "@/lib/cloudflare-d1";
+import { createProductOnD1, isD1UniqueConstraintFailure, updateProductOnD1 } from "@/lib/d1-store-operations";
 import { prisma } from "@/lib/prisma";
 import { sameOrigin } from "@/lib/request-origin";
 
@@ -57,8 +59,12 @@ export async function POST(request: NextRequest) {
   const slug = `${baseSlug}-${crypto.randomUUID().slice(0, 6)}`;
   const sku = data.sku || `ZAF-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   try {
-    const product = await prisma.product.create({
-      data: {
+    const database = await getCloudflareD1();
+    let product;
+    if (database) {
+      const id = crypto.randomUUID();
+      await createProductOnD1(database, {
+        id,
         name: data.name,
         slug,
         sku,
@@ -74,13 +80,39 @@ export async function POST(request: NextRequest) {
         status: data.status,
         featured: data.featured,
         bestseller: data.bestseller,
-        images: { create: data.imageUrls.map((url, order) => ({ url, alt: data.name, order })) },
-      },
-      include: { category: { select: { name: true } }, images: { orderBy: { order: "asc" } } },
-    });
+        imageUrls: data.imageUrls,
+      });
+      product = await prisma.product.findUnique({
+        where: { id },
+        include: { category: { select: { name: true } }, images: { orderBy: { order: "asc" } } },
+      });
+      if (!product) throw new Error("Created product could not be loaded.");
+    } else {
+      product = await prisma.product.create({
+        data: {
+          name: data.name,
+          slug,
+          sku,
+          categoryId: data.categoryId,
+          shortDescription: data.shortDescription || null,
+          description: data.description || null,
+          price: data.price,
+          compareAtPrice: data.compareAtPrice ?? null,
+          stock: data.stock,
+          weight: data.weight || null,
+          origin: data.origin || null,
+          originVerified: data.originVerified,
+          status: data.status,
+          featured: data.featured,
+          bestseller: data.bestseller,
+          images: { create: data.imageUrls.map((url, order) => ({ url, alt: data.name, order })) },
+        },
+        include: { category: { select: { name: true } }, images: { orderBy: { order: "asc" } } },
+      });
+    }
     return NextResponse.json({ product }, { status: 201 });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if ((error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") || isD1UniqueConstraintFailure(error)) {
       return NextResponse.json({ error: "That SKU is already in use. Enter a different SKU." }, { status: 409 });
     }
     console.error("Failed to create product", error);
@@ -105,36 +137,65 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
-    const product = await prisma.$transaction(async (tx) => {
-      await tx.productImage.deleteMany({ where: { productId: id.data } });
-      return tx.product.update({
+    const database = await getCloudflareD1();
+    let product;
+    if (database) {
+      await updateProductOnD1(database, id.data, {
+        id: id.data,
+        name: data.name,
+        slug: "",
+        sku: data.sku,
+        categoryId: data.categoryId,
+        shortDescription: data.shortDescription || null,
+        description: data.description || null,
+        price: data.price,
+        compareAtPrice: data.compareAtPrice ?? null,
+        stock: data.stock,
+        weight: data.weight || null,
+        origin: data.origin || null,
+        originVerified: data.originVerified,
+        status: data.status,
+        featured: data.featured,
+        bestseller: data.bestseller,
+        imageUrls: data.imageUrls,
+      });
+      product = await prisma.product.findUnique({
         where: { id: id.data },
-        data: {
-          name: data.name,
-          sku: data.sku || undefined,
-          categoryId: data.categoryId,
-          shortDescription: data.shortDescription || null,
-          description: data.description || null,
-          price: data.price,
-          compareAtPrice: data.compareAtPrice ?? null,
-          stock: data.stock,
-          weight: data.weight || null,
-          origin: data.origin || null,
-          originVerified: data.originVerified,
-          status: data.status,
-          featured: data.featured,
-          bestseller: data.bestseller,
-          images: { create: data.imageUrls.map((url, order) => ({ url, alt: data.name, order })) },
-        },
         include: { category: { select: { name: true } }, images: { orderBy: { order: "asc" } } },
       });
-    });
+      if (!product) return NextResponse.json({ error: "Product not found." }, { status: 404 });
+    } else {
+      product = await prisma.$transaction(async (tx) => {
+        await tx.productImage.deleteMany({ where: { productId: id.data } });
+        return tx.product.update({
+          where: { id: id.data },
+          data: {
+            name: data.name,
+            sku: data.sku || undefined,
+            categoryId: data.categoryId,
+            shortDescription: data.shortDescription || null,
+            description: data.description || null,
+            price: data.price,
+            compareAtPrice: data.compareAtPrice ?? null,
+            stock: data.stock,
+            weight: data.weight || null,
+            origin: data.origin || null,
+            originVerified: data.originVerified,
+            status: data.status,
+            featured: data.featured,
+            bestseller: data.bestseller,
+            images: { create: data.imageUrls.map((url, order) => ({ url, alt: data.name, order })) },
+          },
+          include: { category: { select: { name: true } }, images: { orderBy: { order: "asc" } } },
+        });
+      });
+    }
     return NextResponse.json({ product });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+    if ((error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") || isD1GuardFailure(error, "product")) {
       return NextResponse.json({ error: "Product not found." }, { status: 404 });
     }
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if ((error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") || isD1UniqueConstraintFailure(error)) {
       return NextResponse.json({ error: "That SKU is already in use. Enter a different SKU." }, { status: 409 });
     }
     console.error("Failed to update product", error);

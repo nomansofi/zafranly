@@ -932,7 +932,6 @@ export type ServiceablePincodeCreateManyArgs<ExtArgs extends runtime.Types.Exten
    * The data used to create many ServiceablePincodes.
    */
   data: Prisma.ServiceablePincodeCreateManyInput | Prisma.ServiceablePincodeCreateManyInput[]
-  skipDuplicates?: boolean
 }
 
 /**
@@ -951,7 +950,6 @@ export type ServiceablePincodeCreateManyAndReturnArgs<ExtArgs extends runtime.Ty
    * The data used to create many ServiceablePincodes.
    */
   data: Prisma.ServiceablePincodeCreateManyInput | Prisma.ServiceablePincodeCreateManyInput[]
-  skipDuplicates?: boolean
 }
 
 /**

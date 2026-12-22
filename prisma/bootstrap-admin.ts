@@ -1,7 +1,10 @@
 import 'dotenv/config';
-import { PrismaPg } from '@prisma/adapter-pg';
 import bcrypt from 'bcryptjs';
-import { PrismaClient, Role } from '../src/generated/prisma/client';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { unlink, writeFile } from 'node:fs/promises';
 
 function requiredEnv(name: string) {
   const value = process.env[name];
@@ -9,32 +12,39 @@ function requiredEnv(name: string) {
   return value;
 }
 
-const connectionString = requiredEnv('DATABASE_URL');
-const adminEmail = requiredEnv('ADMIN_EMAIL');
+const adminEmail = requiredEnv('ADMIN_EMAIL').trim().toLowerCase();
 const adminPassword = requiredEnv('ADMIN_PASSWORD');
 
-if (!connectionString.startsWith('postgres://') && !connectionString.startsWith('postgresql://')) {
-  throw new Error('Set DATABASE_URL to a PostgreSQL connection string before bootstrapping the admin.');
-}
 if (adminPassword.length < 16) {
   throw new Error('Set ADMIN_EMAIL and an ADMIN_PASSWORD of at least 16 characters before bootstrapping the admin.');
 }
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
-
 async function main() {
   const password = await bcrypt.hash(adminPassword, 12);
-  await prisma.user.upsert({
-    where: { email: adminEmail },
-    update: { password, role: Role.ADMIN, blocked: false },
-    create: { email: adminEmail, password, name: 'Zafranly Admin', role: Role.ADMIN },
-  });
-  console.log('The configured admin account is ready.');
+  const sql = `
+    INSERT INTO "User" ("id", "email", "password", "name", "role", "blocked")
+    VALUES ('${randomUUID()}', '${escapeSql(adminEmail)}', '${password}', 'Zafranly Admin', 'ADMIN', 0)
+    ON CONFLICT ("email") DO UPDATE
+    SET "password" = excluded."password", "role" = 'ADMIN', "blocked" = 0;
+  `;
+  const sqlFile = path.join(tmpdir(), `zafranly-admin-${randomUUID()}.sql`);
+  await writeFile(sqlFile, sql, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+  try {
+    execFileSync('npx', ['wrangler', 'd1', 'execute', 'zafranly-db', '--remote', `--file=${sqlFile}`], {
+      stdio: 'inherit',
+    });
+    console.log('The configured Cloudflare D1 admin account is ready.');
+  } finally {
+    await unlink(sqlFile);
+  }
+}
+
+function escapeSql(value: string) {
+  return value.replaceAll("'", "''");
 }
 
 main()
   .catch((error) => {
     console.error('Admin bootstrap failed.', error);
     process.exitCode = 1;
-  })
-  .finally(() => prisma.$disconnect());
+  });

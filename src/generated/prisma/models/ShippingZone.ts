@@ -1072,7 +1072,6 @@ export type ShippingZoneCreateManyArgs<ExtArgs extends runtime.Types.Extensions.
    * The data used to create many ShippingZones.
    */
   data: Prisma.ShippingZoneCreateManyInput | Prisma.ShippingZoneCreateManyInput[]
-  skipDuplicates?: boolean
 }
 
 /**
@@ -1091,7 +1090,6 @@ export type ShippingZoneCreateManyAndReturnArgs<ExtArgs extends runtime.Types.Ex
    * The data used to create many ShippingZones.
    */
   data: Prisma.ShippingZoneCreateManyInput | Prisma.ShippingZoneCreateManyInput[]
-  skipDuplicates?: boolean
 }
 
 /**

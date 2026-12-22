@@ -1,7 +1,8 @@
 import 'dotenv/config';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient, Role, Status } from '../src/generated/prisma/client';
+import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
+import { PrismaClient, Role, Status } from '../src/generated/prisma-local/client';
 import bcrypt from 'bcryptjs';
+import path from 'node:path';
 
 function requiredEnv(name: string) {
   const value = process.env[name];
@@ -9,7 +10,7 @@ function requiredEnv(name: string) {
   return value;
 }
 
-const connectionString = requiredEnv('DATABASE_URL');
+const connectionString = process.env.DATABASE_URL ?? 'file:./dev.db';
 const adminEmail = requiredEnv('ADMIN_EMAIL');
 const adminPassword = requiredEnv('ADMIN_PASSWORD');
 
@@ -19,11 +20,17 @@ if (process.env.NODE_ENV === 'production') {
 if (process.env.ALLOW_DEMO_SEED !== 'true') {
   throw new Error('Set ALLOW_DEMO_SEED=true to explicitly create sample content.');
 }
-if (!connectionString.startsWith('postgres://') && !connectionString.startsWith('postgresql://')) {
-  throw new Error('Set DATABASE_URL to a PostgreSQL connection string before seeding.');
+if (!connectionString.startsWith('file:')) {
+  throw new Error('Set DATABASE_URL to a file: URL for local SQLite before seeding.');
 }
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const databaseFile = connectionString.slice('file:'.length);
+const databasePath = path.isAbsolute(databaseFile)
+  ? databaseFile
+  : path.resolve(process.cwd(), 'prisma', databaseFile);
+const prisma = new PrismaClient({
+  adapter: new PrismaBetterSqlite3({ url: `file:${databasePath}` }, { timestampFormat: 'unixepoch-ms' }),
+});
 
 async function main() {
   const passwordHash = await bcrypt.hash(adminPassword, 12);

@@ -426,7 +426,6 @@ export type CollectionProductCreateOrConnectWithoutProductInput = {
 
 export type CollectionProductCreateManyProductInputEnvelope = {
   data: Prisma.CollectionProductCreateManyProductInput | Prisma.CollectionProductCreateManyProductInput[]
-  skipDuplicates?: boolean
 }
 
 export type CollectionProductUpsertWithWhereUniqueWithoutProductInput = {
@@ -471,7 +470,6 @@ export type CollectionProductCreateOrConnectWithoutCollectionInput = {
 
 export type CollectionProductCreateManyCollectionInputEnvelope = {
   data: Prisma.CollectionProductCreateManyCollectionInput | Prisma.CollectionProductCreateManyCollectionInput[]
-  skipDuplicates?: boolean
 }
 
 export type CollectionProductUpsertWithWhereUniqueWithoutCollectionInput = {
@@ -1248,7 +1246,6 @@ export type CollectionProductCreateManyArgs<ExtArgs extends runtime.Types.Extens
    * The data used to create many CollectionProducts.
    */
   data: Prisma.CollectionProductCreateManyInput | Prisma.CollectionProductCreateManyInput[]
-  skipDuplicates?: boolean
 }
 
 /**
@@ -1267,7 +1264,6 @@ export type CollectionProductCreateManyAndReturnArgs<ExtArgs extends runtime.Typ
    * The data used to create many CollectionProducts.
    */
   data: Prisma.CollectionProductCreateManyInput | Prisma.CollectionProductCreateManyInput[]
-  skipDuplicates?: boolean
   /**
    * Choose, which related nodes to fetch as well
    */
